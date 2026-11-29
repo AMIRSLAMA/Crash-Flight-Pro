@@ -58,3 +58,41 @@ const raw=JSON.stringify({type:1,target:"OnStage",arguments:[{l:21,x:1.7}]})+"\x
  assert.equal(sent.length,1,"content bridge ignores messages from other sources");
  console.log("content.js opt-in tests passed");
 }
+
+(async()=>{
+ const backgroundSource=fs.readFileSync("extension/background.js","utf8");
+ let listener,removedListener;
+ const saved={};
+ const chrome={
+  runtime:{id:"test-extension",onMessage:{addListener(fn){listener=fn;}}},
+  tabs:{onRemoved:{addListener(fn){removedListener=fn;}}},
+  storage:{local:{
+   async get(defaults){const out={...defaults};for(const key of Object.keys(defaults))if(Object.prototype.hasOwnProperty.call(saved,key))out[key]=saved[key];return out;},
+   async set(values){Object.assign(saved,values);}
+  }}
+ };
+ vm.runInNewContext(backgroundSource,{chrome,Set,Map,Date,Number,Math,Object,Array,String,RegExp,console,setTimeout,clearTimeout});
+ function send(message,sender){
+  let response;
+  const keep=listener(message,sender,value=>{response=value;});
+  return {keep,response};
+ }
+ const popupSender={id:"test-extension",url:"chrome-extension://test-extension/popup.html"};
+ const pageSender={id:"test-extension",url:"https://example-game.invalid/",tab:{id:7}};
+ send({type:"crash-flight-event",event:{target:"OnStage"}},pageSender);
+ assert.equal(send({type:"crash-flight-set-capture",tabId:7,enabled:true},{id:"test-extension",url:"https://example-game.invalid/",tab:{id:7}}).response,undefined,"page-context sender cannot authorize capture");
+ assert.equal(send({type:"crash-flight-get-capture-state"},pageSender).response.enabled,false);
+ assert.deepEqual(send({type:"crash-flight-set-capture",tabId:7,enabled:true},popupSender).response,{ok:true,enabled:true});
+ assert.equal(send({type:"crash-flight-get-capture-state"},pageSender).response.enabled,true);
+ send({type:"crash-flight-event",event:{target:"OnStage",argCount:1}},pageSender);
+ send({type:"crash-flight-set-capture",tabId:7,enabled:false},popupSender);
+ send({type:"crash-flight-event",event:{target:"OnCrash",f:2.2}},pageSender);
+ assert.equal(send({type:"crash-flight-get-capture-state"},pageSender).response.enabled,false,"stop revokes background authorization");
+ send({type:"crash-flight-set-capture",tabId:7,enabled:true},popupSender);
+ removedListener(7);
+ assert.equal(send({type:"crash-flight-get-capture-state"},pageSender).response.enabled,false,"closing tab clears authorization");
+ await new Promise(resolve=>setTimeout(resolve,260));
+ assert.equal(saved.crashFlightEvents?.length,1,"only the event received while authorized is persisted");
+ assert.equal(saved.crashFlightEvents?.[0]?.target,"OnStage");
+ console.log("background capture-consent tests passed");
+})().catch(error=>{console.error(error);process.exitCode=1;});

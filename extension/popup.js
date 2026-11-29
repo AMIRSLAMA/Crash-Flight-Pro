@@ -10,7 +10,8 @@ async function setCaptureEnabled(enabled){
  const tab=await getGameTab(),target={tabId:tab.id,frameIds:[0]};
  const [version]=await chrome.scripting.executeScript({target,world:"MAIN",func:()=>window.__crashFlightCaptureInstalled||null});
  if(version.result&&version.result!==CAPTURE_VERSION){
-  status.textContent="الصفحة تحمل نسخة قديمة من التسجيل. أعد تحميل صفحة اللعبة قبل التحكم في الالتقاط.";
+  if(!enabled)await chrome.scripting.executeScript({target:{tabId:tab.id,allFrames:true},world:"MAIN",func:()=>window.postMessage({source:"crash-flight-control",enabled:false},"*")});
+  status.textContent="الصفحة تحمل نسخة قديمة من التسجيل. أعد تحميل صفحة اللعبة قبل بدء التسجيل.";
   return;
  }
  if(enabled&&!version.result){
@@ -18,6 +19,8 @@ async function setCaptureEnabled(enabled){
  }
  if(enabled){
   await chrome.scripting.executeScript({target:{tabId:tab.id,allFrames:true},files:["content.js"],world:"ISOLATED"});
+  const authorized=await chrome.runtime.sendMessage({type:"crash-flight-set-capture",tabId:tab.id,enabled:true});
+  if(!authorized?.ok)throw Error("تعذر تفعيل موافقة التسجيل في الخلفية");
  }
  await chrome.scripting.executeScript({target:{tabId:tab.id,allFrames:true},world:"MAIN",func:(value)=>window.postMessage({source:"crash-flight-control",enabled:value},"*"),args:[enabled]});
  status.textContent=enabled?"تم تشغيل التسجيل في التبويب الحالي. أعد تحميل اللعبة إذا لم تظهر أحداث.":"تم إيقاف التسجيل في التبويب الحالي.";

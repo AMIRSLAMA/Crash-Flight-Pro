@@ -3,6 +3,8 @@ const TARGETS=new Set(["OnStage","OnBetting","OnStart","OnCrash","OnBets","OnPro
 const RELEVANT=/(round|crash|bet|start|stage|tick|coef|mult|update|state|progress|fly|game|factor|rate|speed)/i;
 let pendingRecords=[];
 const lastTransportDiagnostic=new Map();
+const captureTabs=new Set();
+chrome.tabs?.onRemoved?.add?.(tabId=>captureTabs.delete(tabId));
 let flushPromise=null;
 let flushTimer=null;
 const flushWaiters=[];
@@ -35,6 +37,18 @@ function scheduleFlush(){
  },200);
 }
 chrome.runtime.onMessage.addListener((message,sender,respond)=>{
+ if(message?.type==="crash-flight-set-capture"){
+  const fromPopup=sender?.id===chrome.runtime.id&&!sender.tab?.id&&typeof sender.url==="string"&&sender.url.startsWith("chrome-extension://");
+  if(!fromPopup||!Number.isInteger(message.tabId)||typeof message.enabled!=="boolean")return;
+  if(message.enabled)captureTabs.add(message.tabId);else captureTabs.delete(message.tabId);
+  respond({ok:true,enabled:message.enabled});
+  return true;
+ }
+ if(message?.type==="crash-flight-get-capture-state"){
+  if(!Number.isInteger(sender.tab?.id))return;
+  respond({enabled:captureTabs.has(sender.tab.id)});
+  return true;
+ }
  if(message?.type==="crash-flight-get-events"){
   const reply=async()=>{
    if(flushTimer!==null){clearTimeout(flushTimer);flushTimer=null;}
@@ -46,7 +60,10 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
   reply().catch(error=>{console.error(error);respond({error:"storage-unavailable",events:[]});});
   return true;
  }
- if(message?.type!=="crash-flight-event"||!sender.tab?.id)return;
+ if(message?.type!=="crash-flight-event"||!Number.isInteger(sender.tab?.id))return;
+ // The page-visible control message is not trusted as consent. Only the
+ // extension popup's per-tab state authorizes forwarding into local storage.
+ if(!captureTabs.has(sender.tab.id))return;
  const event=message.event;
  if(event?.kind==="transport"&&event.target==="__transport__"){
   const allowed=["websocket-created","websocket-open","messagepack-decoded","messagepack-unreadable"];

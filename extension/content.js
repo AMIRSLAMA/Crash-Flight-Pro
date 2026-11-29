@@ -16,4 +16,11 @@
    if(pending&&typeof pending.catch==="function")pending.catch(()=>{});
   }catch(_){}
  });
+ // Restore consent from the extension service worker after a page/frame reload.
+ // The background gate remains authoritative and fails closed after worker restarts.
+ try{
+  const pending=chrome.runtime.sendMessage({type:"crash-flight-get-capture-state"});
+  if(pending&&typeof pending.then==="function")pending.then(response=>applyControl(response?.enabled===true)).catch(()=>applyControl(false));
+  else applyControl(false);
+ }catch(_){applyControl(false);}
 })();
