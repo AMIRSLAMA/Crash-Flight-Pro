@@ -41,7 +41,7 @@ const raw=JSON.stringify({type:1,target:"OnStage",arguments:[{l:21,x:1.7}]})+"\x
  assert.equal(posted.length,2,"disabled capture must stop event and transport forwarding");
  console.log("inject.js opt-in tests passed");
 }
-{
+(async()=>{
  const {window,posted}=makeWindow();
  const sent=[];
  const chrome={runtime:{sendMessage(message){
@@ -62,7 +62,7 @@ const raw=JSON.stringify({type:1,target:"OnStage",arguments:[{l:21,x:1.7}]})+"\x
  window.dispatchMessage({source:"crash-flight-pro-capture",event:{target:"OnCrash"}},null);
  assert.equal(sent.length,1,"content bridge ignores messages from other sources");
  console.log("content.js opt-in tests passed");
-}
+})().catch(error=>{console.error(error);process.exitCode=1;});
 
 (async()=>{
  const backgroundSource=fs.readFileSync("extension/background.js","utf8");
