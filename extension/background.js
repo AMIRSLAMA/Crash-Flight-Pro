@@ -38,7 +38,7 @@ function scheduleFlush(){
 }
 chrome.runtime.onMessage.addListener((message,sender,respond)=>{
  if(message?.type==="crash-flight-set-capture"){
-  const fromPopup=sender?.id===chrome.runtime.id&&!sender.tab?.id&&typeof sender.url==="string"&&sender.url.startsWith("chrome-extension://");
+  const fromPopup=sender?.id===chrome.runtime.id&&!sender.tab?.id&&sender.url===`chrome-extension://${chrome.runtime.id}/popup.html`;
   if(!fromPopup||!Number.isInteger(message.tabId)||typeof message.enabled!=="boolean")return;
   if(message.enabled)captureTabs.add(message.tabId);else captureTabs.delete(message.tabId);
   respond({ok:true,enabled:message.enabled});

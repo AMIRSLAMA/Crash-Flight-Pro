@@ -42,10 +42,15 @@ const raw=JSON.stringify({type:1,target:"OnStage",arguments:[{l:21,x:1.7}]})+"\x
  console.log("inject.js opt-in tests passed");
 }
 {
- const {window}=makeWindow();
+ const {window,posted}=makeWindow();
  const sent=[];
- const chrome={runtime:{sendMessage(message){sent.push(message);return Promise.resolve();}}};
+ const chrome={runtime:{sendMessage(message){
+  if(message.type==="crash-flight-get-capture-state")return Promise.resolve({enabled:false});
+  sent.push(message);return Promise.resolve();
+ }}};
  vm.runInNewContext(fs.readFileSync("extension/content.js","utf8"),{window,chrome});
+ await Promise.resolve();
+ assert.equal(posted[0]?.enabled,false,"content bridge restores disabled state from background on load");
  window.dispatchMessage({source:"crash-flight-pro-capture",event:{target:"OnStage"}});
  assert.equal(sent.length,0,"content bridge must ignore events before opt-in");
  window.dispatchMessage({source:"crash-flight-control",enabled:true});
