@@ -87,7 +87,9 @@ const raw=JSON.stringify({type:1,target:"OnStage",arguments:[{l:21,x:1.7}]})+"\x
  send({type:"crash-flight-event",event:{target:"OnStage"}},pageSender);
  assert.equal(send({type:"crash-flight-set-capture",tabId:7,enabled:true},{id:"test-extension",url:"https://example-game.invalid/",tab:{id:7}}).response,undefined,"page-context sender cannot authorize capture");
  assert.equal(send({type:"crash-flight-get-capture-state"},pageSender).response.enabled,false);
- assert.deepEqual(send({type:"crash-flight-set-capture",tabId:7,enabled:true},popupSender).response,{ok:true,enabled:true});
+ const popupEnabled=send({type:"crash-flight-set-capture",tabId:7,enabled:true},popupSender).response;
+ assert.equal(popupEnabled?.ok,true,"popup consent should be acknowledged");
+ assert.equal(popupEnabled?.enabled,true,"popup can enable capture");
  assert.equal(send({type:"crash-flight-get-capture-state"},pageSender).response.enabled,true);
  send({type:"crash-flight-event",event:{target:"OnStage",argCount:1}},pageSender);
  send({type:"crash-flight-set-capture",tabId:7,enabled:false},popupSender);

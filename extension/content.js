@@ -4,6 +4,10 @@
  if(window[INSTALLED])return;
  window[INSTALLED]=true;
  let captureEnabled=false;
+ function applyControl(enabled){
+  captureEnabled=enabled;
+  window.postMessage({source:"crash-flight-control",enabled},"*");
+ }
  window.addEventListener("message",event=>{
   if(event.source!==window)return;
   if(event.data?.source==="crash-flight-control"&&typeof event.data.enabled==="boolean"){
