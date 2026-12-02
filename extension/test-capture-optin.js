@@ -41,6 +41,41 @@ const raw=JSON.stringify({type:1,target:"OnStage",arguments:[{l:21,x:1.7}]})+"\x
  assert.equal(posted.length,2,"disabled capture must stop event and transport forwarding");
  console.log("inject.js opt-in tests passed");
 }
+// Exercise the binary WebSocket -> SignalR decoder -> event bridge path.
+{
+ const {window,posted}=makeWindow();
+ let decodeCalls=0;
+ window.CrashFlightMessagePack={
+  parseSignalRFrames(bytes){
+   decodeCalls++;
+   assert.equal(bytes.byteLength,3);
+   return {
+    invocations:[{type:1,target:"OnCrash",arguments:[{f:2.4}]}],
+    malformed:0,incomplete:false,consumedBytes:bytes.length
+   };
+  }
+ };
+ vm.runInNewContext(fs.readFileSync("extension/inject.js","utf8"),{window,Uint8Array,TextDecoder,JSON,Set,Number,Object,Array,String,RegExp,Error,Map,Promise});
+ const ws=new window.WebSocket("wss://fixture.invalid");
+ const binary=new Uint8Array([0x01,0x02,0x03]).buffer;
+ ws.emit("message",{data:binary});
+ assert.equal(decodeCalls,0,"binary frames must not be decoded before opt-in");
+ assert.equal(posted.length,0,"binary transport must remain silent before opt-in");
+ window.dispatchMessage({source:"crash-flight-control",enabled:true});
+ ws.emit("message",{data:binary});
+ assert.equal(decodeCalls,1,"enabled binary frames should reach the SignalR decoder");
+ const events=posted.filter(item=>item.source==="crash-flight-pro-capture").map(item=>item.event);
+ assert.equal(events.length,2,"one transport diagnostic and one decoded invocation should be forwarded");
+ assert.equal(events[0].transportType,"messagepack-decoded");
+ assert.equal(events[0].decodedCount,1);
+ assert.equal(events[1].target,"OnCrash");
+ assert.equal(events[1].f,2.4);
+ window.dispatchMessage({source:"crash-flight-control",enabled:false});
+ ws.emit("message",{data:binary});
+ assert.equal(decodeCalls,1,"binary decoding must stop after opt-out");
+ console.log("binary WebSocket capture bridge tests passed");
+}
+
 (async()=>{
  const {window,posted}=makeWindow();
  const sent=[];
