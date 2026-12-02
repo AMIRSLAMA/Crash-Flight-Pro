@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "extension/**"
+      - "research/**"
       - ".github/workflows/messagepack-capture-tests.yml"
   pull_request:
     paths:
@@ -32,3 +33,6 @@ jobs:
         run: node extension/test-messagepack.js
       - name: Run capture opt-in gate tests
         run: node extension/test-capture-optin.js
+      - name: Run read-only pre-round audit unit tests
+        run: python3 -m unittest -v
+        working-directory: research
