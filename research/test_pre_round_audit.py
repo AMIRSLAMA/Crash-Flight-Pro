@@ -36,6 +36,7 @@ class AuditTests(unittest.TestCase):
     def test_onstage_ln_can_link_round(self):
         events = [
             {"target":"OnStage","ln":7,"receivedAt":1000,"metrics":{"crash":1.8}},
+            {"target":"OnStart","roundId":"7","receivedAt":1500},
             {"target":"OnCrash","roundId":"7","receivedAt":3000,"f":1.8},
         ]
         result = audit(events)
