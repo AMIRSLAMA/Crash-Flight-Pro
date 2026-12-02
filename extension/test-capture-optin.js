@@ -55,7 +55,7 @@ const raw=JSON.stringify({type:1,target:"OnStage",arguments:[{l:21,x:1.7}]})+"\x
    };
   }
  };
- vm.runInNewContext(fs.readFileSync("extension/inject.js","utf8"),{window,Uint8Array,TextDecoder,JSON,Set,Number,Object,Array,String,RegExp,Error,Map,Promise});
+ vm.runInNewContext(fs.readFileSync("extension/inject.js","utf8"),{window,ArrayBuffer,Uint8Array,TextDecoder,JSON,Set,Number,Object,Array,String,RegExp,Error,Map,Promise});
  const ws=new window.WebSocket("wss://fixture.invalid");
  const binary=new Uint8Array([0x01,0x02,0x03]).buffer;
  ws.emit("message",{data:binary});
