@@ -9,6 +9,7 @@ on:
   pull_request:
     paths:
       - "extension/**"
+      - "research/**"
       - ".github/workflows/messagepack-capture-tests.yml"
 
 jobs:
